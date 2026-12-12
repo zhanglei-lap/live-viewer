@@ -167,6 +167,9 @@ class QrLogin:
         if not spec.qr_login:
             raise ViewerError(f"{spec.caption}暂不支持扫码登录，请改用“粘贴 Cookie”或导入 Cookie 文件。",
                               code="account.no_qr", level="WARN")
+        if spec.qr_mode != "http":
+            raise ViewerError(f"{spec.caption}请使用独立安全窗口完成扫码登录。",
+                              code="account.browser_qr_required", level="WARN")
         self.platform, self.spec = platform, spec
         self.http = http or LoginHttp(platform, network_mode=network_mode)
         self.cancelled = threading.Event()

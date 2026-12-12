@@ -29,9 +29,12 @@ class PlatformSpec:
     import_credentials   导入 / 粘贴 Cookie 时必需的 cookie 名；空表示不作校验
     paste_alias          允许只粘贴该 cookie 的值；空表示必须给完整 name=value
     qr_login             是否支持扫码登录
+    qr_mode              扫码方式："http"（原生二维码弹窗）或 "browser"（独立安全浏览器窗口）
+    qr_browser_url       qr_mode == "browser" 时打开的官方登录入口地址
     qr_credentials       扫码成功后必需的 cookie 名
     qr_cancel_url        扫码未完成时用于作废二维码的接口；空表示无需清理
     verify_login         是否存在可用的登录状态校验接口
+    verify_method        PlatformClient 上登录态校验方法名；空表示不校验
     unverified_message   verify_login 为 False 时展示给用户的说明
     device_cookie        平台设备标识 cookie 名；空表示不需要
     resign_backups       备用线路是否需要在同一会话内重新签名
@@ -50,9 +53,12 @@ class PlatformSpec:
     import_credentials: tuple[str, ...] = ()
     paste_alias: str = ""
     qr_login: bool = True
+    qr_mode: str = "http"
+    qr_browser_url: str = ""
     qr_credentials: tuple[str, ...] = ()
     qr_cancel_url: str = ""
     verify_login: bool = False
+    verify_method: str = ""
     unverified_message: str = ""
     device_cookie: str = ""
     resign_backups: bool = False
@@ -76,6 +82,7 @@ PLATFORM_SPECS: dict[str, PlatformSpec] = {
         qr_login=True,
         qr_credentials=("SESSDATA",),
         verify_login=True,
+        verify_method="_verify_bilibili",
         max_room_digits=15,
     ),
     "douyu": PlatformSpec(
@@ -117,10 +124,13 @@ PLATFORM_SPECS: dict[str, PlatformSpec] = {
         preferred_quality=6,
         import_credentials=(),
         paste_alias="",
-        # 抖音 Web 登录链路签名复杂、风控严，本版不提供扫码登录。
-        qr_login=False,
-        qr_credentials=(),
-        verify_login=False,
+        # 抖音 Web 扫码接口受前端反爬挑战保护，改用本机独立隔离浏览器窗口完成官方扫码登录。
+        qr_login=True,
+        qr_mode="browser",
+        qr_browser_url="https://live.douyin.com/",
+        qr_credentials=("sessionid", "sessionid_ss", "sid_tt"),
+        verify_login=True,
+        verify_method="_verify_douyin",
         unverified_message="抖音 Cookie 已导入；账号有效性尚未单独验证",
         resign_backups=False,
         topic_query_room=False,

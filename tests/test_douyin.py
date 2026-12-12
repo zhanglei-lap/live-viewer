@@ -189,15 +189,36 @@ class DouyinRegistrationTests(unittest.TestCase):
         with self.assertRaises(ViewerError):
             room_number("douyin", "https://www.douyin.com/video/123")
 
-    def test_qr_login_is_refused_for_douyin(self):
+    def test_douyin_declares_browser_qr_login_and_refuses_http_qr_flow(self):
+        from live_viewer.platforms import PLATFORM_SPECS
         from live_viewer.qr_login import QrLogin
+        spec = PLATFORM_SPECS["douyin"]
+        self.assertTrue(spec.qr_login)
+        self.assertEqual(spec.qr_mode, "browser")
+        self.assertEqual(spec.qr_browser_url, "https://live.douyin.com/")
+        self.assertIn("sessionid", spec.qr_credentials)
         with self.assertRaises(ViewerError) as error:
             QrLogin("douyin")
-        self.assertEqual(error.exception.code, "account.no_qr")
+        self.assertEqual(error.exception.code, "account.browser_qr_required")
 
-    def test_douyin_has_no_verifiable_login_status(self):
+    def test_douyin_login_status_verifies_valid_expired_and_degraded_responses(self):
         client = PlatformClient("douyin")
         self.addCleanup(client.close)
+        client._api = lambda url, params=None, data=None: (
+            {"status_code": 0, "data": {"id_str": "123456", "nickname": "测试用户"}}, {})
+        status = client.login_status()
+        self.assertTrue(status["verified"])
+        self.assertIn("有效", status["message"])
+
+        client._api = lambda url, params=None, data=None: (
+            {"status_code": 20003, "data": {"message": "User doesn't login"}}, {})
+        status = client.login_status()
+        self.assertFalse(status["verified"])
+        self.assertIn("过期", status["message"])
+
+        def boom(*args, **kwargs):
+            raise ViewerError("network")
+        client._api = boom
         status = client.login_status()
         self.assertIsNone(status["verified"])
         self.assertIn("抖音", status["message"])

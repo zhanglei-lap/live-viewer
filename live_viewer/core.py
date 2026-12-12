@@ -325,12 +325,31 @@ class PlatformClient:
             raise ViewerError("平台接口返回格式发生变化，请稍后重试。") from None
 
     def login_status(self) -> dict:
-        if self.spec.verify_login:
-            data, _ = self._api("https://api.bilibili.com/x/web-interface/nav")
-            valid = data.get("code") == 0 and data.get("data", {}).get("isLogin") is True
-            suffix = "有效" if valid else "无效或已过期"
-            return {"verified": valid, "message": f"{self.spec.caption}登录状态{suffix}"}
+        if self.spec.verify_login and self.spec.verify_method:
+            verifier = getattr(self, self.spec.verify_method, None)
+            if verifier is not None:
+                return verifier()
         # 平台没有可用的身份校验接口时明确返回 None，界面据此不显示“已验证”。
+        return {"verified": None, "message": self.spec.unverified_message}
+
+    def _verify_bilibili(self) -> dict:
+        data, _ = self._api("https://api.bilibili.com/x/web-interface/nav")
+        valid = data.get("code") == 0 and data.get("data", {}).get("isLogin") is True
+        suffix = "有效" if valid else "无效或已过期"
+        return {"verified": valid, "message": f"{self.spec.caption}登录状态{suffix}"}
+
+    def _verify_douyin(self) -> dict:
+        try:
+            data, _ = self._api("https://live.douyin.com/webcast/user/me/", params={"aid": "6383"})
+        except ViewerError:
+            return {"verified": None, "message": self.spec.unverified_message}
+        code = data.get("status_code")
+        info = data.get("data") if isinstance(data.get("data"), dict) else {}
+        if code == 0 and any(info.get(k) for k in ("id_str", "sec_uid", "nickname")):
+            return {"verified": True, "message": f"{self.spec.caption}登录状态有效"}
+        if code == 20003:
+            return {"verified": False, "message": f"{self.spec.caption}登录状态无效或已过期"}
+        # 平台偶发风控或返回非预期状态码时不误判已过期，降级为未独立验证。
         return {"verified": None, "message": self.spec.unverified_message}
 
     def resolve(self, room: str, requested: int | None = None) -> Stream:

@@ -29,12 +29,12 @@ from ..runtime import LiveRuntime
 from ..settings import PLATFORMS, StateStore
 from .logs import LogFilter, LogModel, SOURCES
 from .widgets import button, card, line_icon, row, scrolling_page, text
-from .qr_dialog import QrLoginDialog
+from .qr_dialog import BrowserLoginDialog, QrLoginDialog
 from .notifications import NoticeManager
 from .vod_page import VodPage
 from .bangumi_page import BangumiPage
 
-VERSION = "0.10.0"
+VERSION = "0.10.2"
 STATES = {"idle": "准备观看", "resolving": "正在解析直播", "connecting": "正在连接播放器",
           "playing": "正在播放", "paused": "已暂停", "reconnecting": "正在恢复连接",
           "unavailable": "房间未开播", "error": "播放遇到问题", "stopped": "已停止", "ended": "播放完毕"}
@@ -1208,8 +1208,10 @@ class ViewerWindow(QMainWindow):
             if code == "account.qr_refreshed":
                 self.activity.clear("account." + platform)
             self.activity.emit(code, message, source="account", target=platform, scope="account." + platform, **fields)
-        self.qr_dialog = QrLoginDialog(self, platform, lambda jar: self._import_login(platform, lambda: jar),
-                                       closed, network_mode=self.config["network_mode"], on_event=event)
+        spec = PLATFORM_SPECS[platform]
+        dialog_cls = BrowserLoginDialog if spec.qr_mode == "browser" else QrLoginDialog
+        self.qr_dialog = dialog_cls(self, platform, lambda jar: self._import_login(platform, lambda: jar),
+                                    closed, network_mode=self.config["network_mode"], on_event=event)
         self.qr_dialog.show()
 
     def import_cookie(self, platform):
